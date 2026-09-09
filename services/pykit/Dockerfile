@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1.7
-FROM ghcr.io/astral-sh/uv:0.8.15 AS uv
-FROM python:3.12.11-slim-bookworm AS build
+FROM ghcr.io/astral-sh/uv:0.12.10 AS uv
+FROM python:3.12.14-slim-bookworm AS build
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable --compile-bytecode
 
-FROM python:3.12.11-slim-bookworm AS runtime
+FROM python:3.12.14-slim-bookworm AS runtime
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYKIT_HOST=0.0.0.0
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --home-dir /nonexistent app
 WORKDIR /app
