@@ -31,6 +31,8 @@ jobs:
           cache: true
       - run: make check test integration build
       - uses: golang/govulncheck-action@b625fbe08f3bccbe446d94fbf87fcc875a4f50ee # v1.0.4
+        with:
+          repo-checkout: false
   image:
     runs-on: ubuntu-24.04
     steps:
