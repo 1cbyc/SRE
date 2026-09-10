@@ -32,6 +32,8 @@ is `postgres:17.6-alpine3.22`; `--image` permits a deliberate override.
 The child process must read `TSTKIT_DATABASE_URL`. The value replaces any
 inherited value of the same name and must not be logged. Each invocation gets a
 new database container, so tests cannot accidentally depend on an earlier run.
+Exit code `2` means the CLI arguments were invalid, `124` means the configured
+deadline expired, and other nonzero child exit codes pass through unchanged.
 
 ## Validation
 
