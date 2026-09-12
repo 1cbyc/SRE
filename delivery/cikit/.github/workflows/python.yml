@@ -1,0 +1,32 @@
+name: Python validation
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory containing .python-version and Makefile
+        required: false
+        default: .
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version-file: ${{ inputs.working-directory }}/.python-version
+          cache: pip
+          cache-dependency-path: ${{ inputs.working-directory }}/requirements*.txt
+      - name: Run project validation
+        working-directory: ${{ inputs.working-directory }}
+        run: make ci
