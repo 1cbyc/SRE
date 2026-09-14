@@ -1,0 +1,170 @@
+package runbook
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+const maxSize = 1 << 20
+
+var placeholder = regexp.MustCompile(`\{\{[A-Z][A-Z0-9_]*\}\}`)
+
+type Values struct{ Service, Owner, ReviewDate string }
+type Finding struct {
+	Path    string
+	Line    int
+	Message string
+}
+
+func Render(name string, values Values) ([]byte, error) {
+	d, ok := Lookup(name)
+	if !ok {
+		return nil, fmt.Errorf("unknown runbook type %q", name)
+	}
+	if strings.TrimSpace(values.Service) == "" || strings.ContainsAny(values.Service, "\r\n") {
+		return nil, errors.New("service must be a non-empty single line")
+	}
+	if strings.TrimSpace(values.Owner) == "" || strings.ContainsAny(values.Owner, "\r\n") {
+		return nil, errors.New("owner must be a non-empty single line")
+	}
+	if _, err := time.Parse("2006-01-02", values.ReviewDate); err != nil {
+		return nil, errors.New("review date must use YYYY-MM-DD")
+	}
+	body := fmt.Sprintf(header, name) + d.Body
+	replacer := strings.NewReplacer("{{SERVICE}}", values.Service, "{{OWNER}}", values.Owner, "{{REVIEW_DATE}}", values.ReviewDate)
+	return []byte(replacer.Replace(body)), nil
+}
+
+func WriteNew(path string, content []byte) error {
+	if path == "" || filepath.Ext(path) != ".md" {
+		return errors.New("output must be a .md file")
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("create output: %w", err)
+	}
+	ok := false
+	defer func() {
+		_ = f.Close()
+		if !ok {
+			_ = os.Remove(path)
+		}
+	}()
+	if _, err = f.Write(content); err != nil {
+		return fmt.Errorf("write output: %w", err)
+	}
+	if err = f.Close(); err != nil {
+		return fmt.Errorf("close output: %w", err)
+	}
+	ok = true
+	return nil
+}
+
+func Check(path string) ([]Finding, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return nil, errors.New("input must be a regular file, not a link")
+	}
+	if info.Size() > maxSize {
+		return nil, fmt.Errorf("input exceeds %d bytes", maxSize)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return inspect(path, f)
+}
+
+func inspect(path string, r io.Reader) ([]Finding, error) {
+	scanner := bufio.NewScanner(io.LimitReader(r, maxSize+1))
+	scanner.Buffer(make([]byte, 4096), maxSize+1)
+	lines := []string{}
+	kind := ""
+	seen := map[string]int{}
+	for scanner.Scan() {
+		lines = append(lines, scanner.Text())
+		line := scanner.Text()
+		if strings.HasPrefix(line, "Runbook type: ") {
+			kind = strings.TrimSpace(strings.TrimPrefix(line, "Runbook type: "))
+		}
+		if strings.HasPrefix(line, "## ") {
+			seen[strings.TrimSpace(strings.TrimPrefix(line, "## "))]++
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+	findings := []Finding{}
+	if kind == "" {
+		findings = append(findings, Finding{path, 1, "missing Runbook type metadata"})
+		return findings, nil
+	}
+	d, ok := Lookup(kind)
+	if !ok {
+		findings = append(findings, Finding{path, 1, fmt.Sprintf("unknown runbook type %q", kind)})
+		return findings, nil
+	}
+	for i, line := range lines {
+		if token := placeholder.FindString(line); token != "" {
+			findings = append(findings, Finding{path, i + 1, "unresolved placeholder " + token})
+		}
+	}
+	for _, section := range d.Sections {
+		count := seen[section]
+		if count == 0 {
+			findings = append(findings, Finding{path, 1, "missing section: " + section})
+		} else if count > 1 {
+			findings = append(findings, Finding{path, 1, "duplicate section: " + section})
+		} else if !sectionHasContent(lines, section) {
+			findings = append(findings, Finding{path, 1, "empty section: " + section})
+		}
+	}
+	for _, field := range []string{"Owner: ", "Last reviewed: "} {
+		found := 0
+		value := ""
+		for _, line := range lines {
+			if strings.HasPrefix(line, field) && strings.TrimSpace(strings.TrimPrefix(line, field)) != "" {
+				found++
+				value = strings.TrimSpace(strings.TrimPrefix(line, field))
+			}
+		}
+		if found == 0 {
+			findings = append(findings, Finding{path, 1, "missing metadata: " + strings.TrimSpace(field)})
+		} else if found > 1 {
+			findings = append(findings, Finding{path, 1, "duplicate metadata: " + strings.TrimSpace(field)})
+		} else if field == "Last reviewed: " {
+			if _, err := time.Parse("2006-01-02", value); err != nil {
+				findings = append(findings, Finding{path, 1, "invalid Last reviewed date: use YYYY-MM-DD"})
+			}
+		}
+	}
+	return findings, nil
+}
+
+func sectionHasContent(lines []string, section string) bool {
+	active := false
+	for _, line := range lines {
+		if line == "## "+section {
+			active = true
+			continue
+		}
+		if active && strings.HasPrefix(line, "## ") {
+			return false
+		}
+		if active && strings.TrimSpace(line) != "" {
+			return true
+		}
+	}
+	return false
+}
