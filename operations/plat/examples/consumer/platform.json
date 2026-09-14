@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "project": "checkout",
+  "stack": "go",
+  "capabilities": [
+    "api",
+    "security"
+  ],
+  "assets": [
+    {
+      "name": "cikit",
+      "commit": "e96a69ca45bfb31118b51cc48e2424ea08df5a61",
+      "url": "https://github.com/1cbyc/cikit"
+    },
+    {
+      "name": "gokit",
+      "commit": "154dd77d3fe7172a4b5b68b804987aa7de391168",
+      "url": "https://github.com/1cbyc/gokit"
+    },
+    {
+      "name": "secbox",
+      "commit": "63e25baaab6823b2651ac4801ca20c303f95bd33",
+      "url": "https://github.com/1cbyc/secbox"
+    },
+    {
+      "name": "specs",
+      "commit": "1164fa2e6b004d8fd78435a95915e6ca575c1b3e",
+      "url": "https://github.com/1cbyc/specs"
+    }
+  ]
+}
