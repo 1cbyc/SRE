@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:17.6-alpine3.22
+        image: postgres:17.11-alpine3.23
         env:
           POSTGRES_DB: pykit
           POSTGRES_PASSWORD: pykit-ci
@@ -24,7 +24,7 @@ jobs:
       PYKIT_DATABASE_URL: postgresql://pykit:pykit-ci@localhost:5432/pykit
       PYKIT_TEST_DATABASE_URL: postgresql://pykit:pykit-ci@localhost:5432/pykit
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
@@ -41,10 +41,5 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
-      - uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
-        with:
-          context: .
-          push: false
-          tags: pykit:test
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make image-smoke

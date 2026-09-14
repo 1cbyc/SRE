@@ -13,6 +13,7 @@ Do not put credentials in command history, image layers, or repository files.
 3. Confirm `GET /health/live` returns 200 and both endpoints return `X-Request-ID`.
 4. Confirm logs contain the expected service and environment and do not contain credentials.
 5. Send a known request and confirm its trace reaches the configured collector when telemetry is enabled.
+6. Exercise one protected endpoint with a valid credential, a missing credential, and a credential without the required scope.
 
 The liveness endpoint tests only the process. Readiness tests a live database query and returns 503 when the dependency is unavailable. Do not route traffic to an instance that is not ready.
 
@@ -22,6 +23,7 @@ The liveness endpoint tests only the process. Readiness tests a live database qu
 - Startup failure: read the validation error, correct the named setting, and redeploy. The service deliberately fails closed on invalid configuration.
 - Elevated 500 responses: group structured logs by `request_id`, inspect matching traces, and roll back if the failure began with the deployment.
 - Shutdown delay: allow the process termination grace period to exceed active request duration and database pool closure time.
+- Authentication failures: distinguish 401 credential rejection from 403 scope rejection. Check identity-provider health and policy changes without recording bearer values.
 
 ## Migration rollback
 

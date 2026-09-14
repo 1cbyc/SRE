@@ -7,15 +7,23 @@ from typing import Protocol
 
 import structlog
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.trace import TracerProvider
+from starlette.exceptions import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
 from pykit.config import Settings
 from pykit.database import Database
-from pykit.errors import ApiError, api_error_handler, unexpected_error_handler
+from pykit.errors import (
+    ApiError,
+    api_error_handler,
+    http_error_handler,
+    unexpected_error_handler,
+    validation_error_handler,
+)
 from pykit.logging import configure_logging, request_id_context
 from pykit.telemetry import configure_telemetry
 
@@ -69,9 +77,11 @@ def create_app(settings: Settings, database: DatabaseLifecycle | None = None) ->
                 telemetry.shutdown()
             logger.info("service_stopped", service=settings.service_name)
 
-    app = FastAPI(title=settings.service_name, version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title=settings.service_name, version="0.2.0", lifespan=lifespan)
     app.add_middleware(RequestContextMiddleware)
     app.add_exception_handler(ApiError, api_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(HTTPException, http_error_handler)
     app.add_exception_handler(Exception, unexpected_error_handler)
 
     @app.get("/health/live", include_in_schema=False)

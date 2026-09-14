@@ -112,3 +112,18 @@ async def test_unexpected_error_does_not_expose_details() -> None:
             "request_id": "failure-test",
         }
     }
+
+
+@pytest.mark.asyncio
+async def test_framework_http_error_has_stable_envelope() -> None:
+    app = create_app(settings(), StubDatabase())
+    async with client_for(app) as client:
+        response = await client.get("/does-not-exist", headers={"X-Request-ID": "missing-route"})
+    assert response.status_code == 404
+    assert response.json() == {
+        "error": {
+            "code": "http_error",
+            "message": "Not Found",
+            "request_id": "missing-route",
+        }
+    }
