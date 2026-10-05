@@ -11,6 +11,7 @@ It provides:
 - signal-aware graceful shutdown with a hard deadline
 - serialized, transactional PostgreSQL migrations
 - optional OTLP/HTTP traces and metrics
+- provider-neutral bearer authentication and scope enforcement
 - unit tests, a real PostgreSQL integration test, and a non-root container image
 
 ## Requirements
@@ -29,6 +30,7 @@ npm ci
 npm run check
 npm test
 npm run build
+npm run image:smoke
 ```
 
 Start PostgreSQL, apply migrations, and run the service:
@@ -49,4 +51,6 @@ Run the real-dependency test with `TSKIT_TEST_DATABASE_URL` set to a disposable 
 
 Fastify owns HTTP lifecycle and JSON logging. Zod validates values that TypeScript cannot prove at runtime. PostgreSQL readiness has a two-second query deadline, while liveness never calls a dependency. Migration files are ordered, tracked, transactionally applied, and serialized with an advisory lock.
 
-This repository intentionally does not define authentication policy, authorization rules, domain models, cloud resources, or deployment topology. Add those for the application using explicit hooks and modules. See [docs/runbook.md](docs/runbook.md) for operating procedures.
+`src/auth.ts` accepts a provider-specific credential verifier and owns only strict bearer extraction, runtime principal validation, immutable scope data, and required-scope enforcement. `src/example/catalog.ts` demonstrates a protected consumer mounted below `/api` without changing existing two-argument `buildApp` callers. The verifier remains responsible for signature, issuer, audience, expiry, and revocation checks. Domain authorization remains in the application.
+
+This repository intentionally does not select an identity provider, issue tokens, define domain roles, provide cloud resources, or choose deployment topology. Add those for the application using explicit hooks and modules. See [docs/runbook.md](docs/runbook.md) for adoption, compatibility, and operating procedures.

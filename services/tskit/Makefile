@@ -1,4 +1,4 @@
-.PHONY: install check test integration build audit image
+.PHONY: install check test integration build audit image image-smoke ci
 
 install:
 	npm ci
@@ -20,3 +20,8 @@ audit:
 
 image:
 	docker build -t tskit:local .
+
+image-smoke:
+	npm run image:smoke
+
+ci: check test build audit

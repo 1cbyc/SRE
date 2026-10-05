@@ -1,5 +1,11 @@
 # Operations runbook
 
+## Adoption
+
+Keep existing `buildApp(config, pool)` calls unchanged, or pass a Fastify plugin as the third argument to mount application routes below `/api`. Implement `Authenticator` with the chosen identity provider and return an object containing a non-empty subject and validated scopes. The foundation rejects malformed or duplicate bearer headers before invoking that provider.
+
+Start with one protected route and prove missing, rejected, under-scoped, and accepted credentials in tests. Keep resource ownership and other domain decisions in the route or domain service. Never log the credential or return provider failure details to callers.
+
 ## Startup and verification
 
 Apply migrations as a separate pre-deployment step. Start the service only after migration success. Verify `/health/live` returns 200, then verify `/health/ready` returns 200. A readiness failure means PostgreSQL is unavailable or the query deadline was exceeded.
@@ -27,3 +33,5 @@ When enabled, traces and metrics are sent via OTLP/HTTP. Collector failure must 
 ## Rollback
 
 Deploy the previous immutable image after confirming its database compatibility. Migrations are forward-only because destructive automatic downgrades are unsafe. If a schema change is incompatible, use a reviewed forward repair migration and the service-specific restoration plan.
+
+The optional routing argument is backward compatible. To roll back authentication adoption without reverting the foundation, stop passing the consumer plugin and remove traffic to its `/api` routes. A principal or scope naming change is an API compatibility change: accept old and new values during migration, update issuers and consumers, then remove the old value after its maximum credential lifetime.

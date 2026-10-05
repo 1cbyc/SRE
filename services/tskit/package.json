@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "integration": "vitest run test/integration",
+    "image:smoke": "node tools/image-smoke.mjs",
     "lint": "eslint .",
     "migrate": "node dist/migrate.js up",
     "start": "node dist/main.js",
@@ -27,11 +28,12 @@
     "@opentelemetry/exporter-trace-otlp-proto": "0.222.0",
     "@opentelemetry/resources": "2.11.0",
     "@opentelemetry/sdk-metrics": "2.11.0",
-    "@opentelemetry/sdk-node": "0.222.0",
+    "@opentelemetry/sdk-trace-base": "2.11.0",
+    "@opentelemetry/sdk-trace-node": "2.11.0",
     "@opentelemetry/semantic-conventions": "1.43.0",
-    "fastify": "5.12.3",
-    "pg": "8.23.0",
-    "zod": "4.5.4"
+    "fastify": "5.12.5",
+    "pg": "8.23.1",
+    "zod": "4.6.5"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

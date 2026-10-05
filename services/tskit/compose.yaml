@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17.6-alpine3.22
+    image: postgres:17.11-alpine3.23@sha256:9ea644da56f1a82283b173fa38a316636fe7c538991a8ae41998cd3765434991
     environment:
       POSTGRES_DB: tskit
       POSTGRES_USER: tskit

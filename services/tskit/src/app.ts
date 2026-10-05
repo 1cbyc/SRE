@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyPluginAsync,
+} from "fastify";
 import { z } from "zod";
 import type { Config } from "./config.js";
 import { checkDatabase } from "./database.js";
@@ -20,7 +23,11 @@ function requestId(header: string | undefined): string {
   return parsed.success ? parsed.data : randomUUID();
 }
 
-export function buildApp(config: Config, pool: Database): FastifyInstance {
+export function buildApp(
+  config: Config,
+  pool: Database,
+  routes?: FastifyPluginAsync,
+): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.logLevel,
@@ -72,6 +79,8 @@ export function buildApp(config: Config, pool: Database): FastifyInstance {
     }
     return reply.code(200).send({ message: parsed.data.message });
   });
+
+  if (routes !== undefined) void app.register(routes, { prefix: "/api" });
 
   app.setNotFoundHandler(async (request, reply) =>
     reply.code(404).send(apiError("not_found", "Route not found", request.id)),
