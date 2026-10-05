@@ -41,13 +41,22 @@ type apiError struct {
 
 type contextKey struct{}
 
-func New(checker Checker, logger *slog.Logger, readinessTimeout time.Duration) http.Handler {
+func New(checker Checker, logger *slog.Logger, readinessTimeout time.Duration, applications ...http.Handler) http.Handler {
 	api := &API{checker: checker, logger: logger, readinessTimeout: readinessTimeout}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", api.live)
 	mux.HandleFunc("GET /health/ready", api.ready)
+	if len(applications) > 0 && applications[0] != nil {
+		mux.Handle("/api/", http.StripPrefix("/api", applications[0]))
+	}
 	mux.HandleFunc("/", api.notFound)
 	return otelhttp.NewHandler(api.requestMetadata(api.recover(mux)), "http.server")
+}
+
+// WriteError writes the service's stable error envelope.
+func WriteError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	requestID, _ := r.Context().Value(contextKey{}).(string)
+	writeJSON(w, status, errorBody{Error: apiError{Code: code, Message: message, RequestID: requestID}})
 }
 
 func (a *API) live(w http.ResponseWriter, _ *http.Request) {
@@ -96,8 +105,7 @@ func (a *API) recover(next http.Handler) http.Handler {
 }
 
 func (a *API) writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
-	requestID, _ := r.Context().Value(contextKey{}).(string)
-	writeJSON(w, status, errorBody{Error: apiError{Code: code, Message: message, RequestID: requestID}})
+	WriteError(w, r, status, code, message)
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

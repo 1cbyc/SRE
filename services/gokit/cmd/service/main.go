@@ -52,7 +52,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              cfg.ListenAddress,
-		Handler:           httpapi.New(pool, logger, cfg.ReadinessTimeout),
+		Handler:           httpapi.New(pool, logger, cfg.ReadinessTimeout, nil),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

@@ -34,3 +34,13 @@ OTLP export is disabled by default. When enabled, confirm the configured base UR
 ## Container expectations
 
 The image runs as numeric UID and GID 10001. It needs no writable root paths and can run with a read-only root filesystem. The runtime requires outbound access to PostgreSQL and, when enabled, the OTLP endpoint. It should receive no Linux capabilities.
+
+`make image-smoke` builds the image, starts disposable PostgreSQL on an isolated network, applies the embedded migration, and proves database-backed readiness. It also checks numeric identity 10001, a read-only root filesystem, all capabilities dropped, and `no-new-privileges`. The command publishes only a random loopback port and removes its containers and network on exit.
+
+## Authentication incident
+
+1. Use the request ID to correlate the 401 or 403 with application-owned authentication logs. Never log the authorization header or raw credential.
+2. For 401 responses, check issuer availability, validation keys, clock skew, token expiry, and credential revocation in the application authenticator.
+3. For 403 responses, check the principal-to-scope mapping. The response intentionally does not disclose which scope is absent.
+4. If the identity provider is degraded, fail closed. Do not bypass `auth.Require` or grant a default principal.
+5. Roll back the protected route wiring if the new boundary itself is at fault. No migration or data rollback is required.
