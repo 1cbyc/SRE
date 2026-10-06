@@ -16,11 +16,14 @@ import (
 const (
 	maxLineBytes       = 256 * 1024
 	maxAttributeCount  = 64
+	maxResourceCount   = 64
 	maxAttributeKeyLen = 128
 	maxStringValueLen  = 4096
 )
 
 var forbiddenKeys = map[string]struct{}{
+	"access_token":                      {},
+	"api_key":                           {},
 	"authorization":                     {},
 	"cookie":                            {},
 	"db.connection_string":              {},
@@ -31,6 +34,12 @@ var forbiddenKeys = map[string]struct{}{
 	"secret":                            {},
 	"set-cookie":                        {},
 	"token":                             {},
+}
+
+var forbiddenKeySegments = map[string]struct{}{
+	"password": {},
+	"secret":   {},
+	"token":    {},
 }
 
 type Record struct {
@@ -76,6 +85,7 @@ func Check(reader io.Reader) (Result, error) {
 func checkLine(line []byte) error {
 	decoder := json.NewDecoder(strings.NewReader(string(line)))
 	decoder.DisallowUnknownFields()
+	decoder.UseNumber()
 	var record Record
 	if err := decoder.Decode(&record); err != nil {
 		return fmt.Errorf("decode JSON object: %w", err)
@@ -104,6 +114,9 @@ func checkLine(line []byte) error {
 	}
 	if len(record.Attributes) > maxAttributeCount {
 		return fmt.Errorf("attributes exceed limit of %d", maxAttributeCount)
+	}
+	if len(record.Resource) > maxResourceCount {
+		return fmt.Errorf("resource attributes exceed limit of %d", maxResourceCount)
 	}
 	if err := validateMap("attributes", record.Attributes); err != nil {
 		return err
@@ -155,7 +168,7 @@ func validHexID(value string, bytes int) bool {
 func validateMap(path string, values map[string]any) error {
 	for key, value := range values {
 		lower := strings.ToLower(key)
-		if _, forbidden := forbiddenKeys[lower]; forbidden {
+		if forbiddenKey(lower) {
 			return fmt.Errorf("%s contains forbidden key %q", path, key)
 		}
 		if strings.TrimSpace(key) == "" || len(key) > maxAttributeKeyLen {
@@ -173,10 +186,25 @@ func validateMap(path string, values map[string]any) error {
 					return errors.New("url.full must not contain credentials or a query string")
 				}
 			}
-		case float64, bool, nil:
+		case json.Number, bool, nil:
 		default:
 			return fmt.Errorf("%s.%s must be a scalar value", path, key)
 		}
 	}
 	return nil
+}
+
+func forbiddenKey(key string) bool {
+	if _, forbidden := forbiddenKeys[key]; forbidden {
+		return true
+	}
+	segments := strings.FieldsFunc(key, func(r rune) bool {
+		return r == '.' || r == '_' || r == '-'
+	})
+	for _, segment := range segments {
+		if _, forbidden := forbiddenKeySegments[segment]; forbidden {
+			return true
+		}
+	}
+	return false
 }

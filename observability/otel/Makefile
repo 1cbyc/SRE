@@ -1,7 +1,9 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := check
 
-.PHONY: check test build fixtures collector-validate smoke clean
+.PHONY: ci check test build fixtures consumer collector-validate smoke clean
+
+ci: check test build fixtures consumer collector-validate smoke
 
 check:
 	test -z "$$(gofmt -l .)"
@@ -18,14 +20,17 @@ fixtures: build
 	./bin/otelcheck testdata/valid.ndjson
 	! ./bin/otelcheck testdata/invalid-secret.ndjson
 
+consumer: build
+	go run ./examples/producer | ./bin/otelcheck
+
 collector-validate:
 	docker run --rm --read-only --user "$$(id -u):$$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges \
 		-v "$(CURDIR)/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro" \
-		otel/opentelemetry-collector-contrib@sha256:799dc6cf12c96192af37b5bdba804da8c10b3bc563b43cb90c3f3c58d9572ad6 \
+		otel/opentelemetry-collector-contrib@sha256:39923a8e431bd1f57be82411999d389fcfe40857492e4365456d97a4c1f74be6 \
 		validate --config=/etc/otelcol-contrib/config.yaml
 
 smoke:
-	docker compose up -d --wait
+	OTEL_RUNTIME_UID="$$(id -u)" OTEL_RUNTIME_GID="$$(id -g)" docker compose up -d --wait
 	trap 'docker compose down --volumes' EXIT; \
 	curl --fail --silent --show-error http://127.0.0.1:13133/ >/dev/null; \
 	for signal in logs metrics traces; do \
@@ -35,6 +40,7 @@ smoke:
 	sleep 2; \
 	docker compose logs collector > /tmp/otel-collector-smoke.log; \
 	for signal in logs metrics traces; do rg -q "test.signal.*$$signal" /tmp/otel-collector-smoke.log; done; \
+	rg -q 'service.name.*checkout' /tmp/otel-collector-smoke.log; \
 	! rg -q 'must-not-survive' /tmp/otel-collector-smoke.log
 
 clean:

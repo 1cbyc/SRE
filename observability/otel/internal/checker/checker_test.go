@@ -34,6 +34,8 @@ func TestCheckRejectsUnsafeRecords(t *testing.T) {
 		{"uppercase trace", "4bf92f3577b34da6a3ce929d0e0e4736", "4BF92F3577B34DA6A3CE929D0E0E4736", "lowercase"},
 		{"zero span", "00f067aa0ba902b7", "0000000000000000", "non-zero"},
 		{"secret key", `"http.response.status_code":200`, `"password":"unsafe"`, "forbidden"},
+		{"qualified secret key", `"http.response.status_code":200`, `"app.auth_token":"unsafe"`, "forbidden"},
+		{"API key", `"http.response.status_code":200`, `"api_key":"unsafe"`, "forbidden"},
 		{"nested attribute", `"http.response.status_code":200`, `"nested":{"key":"value"}`, "scalar"},
 	}
 	for _, test := range tests {
@@ -44,6 +46,24 @@ func TestCheckRejectsUnsafeRecords(t *testing.T) {
 				t.Fatalf("Check() error = %v, want substring %q", err, test.want)
 			}
 		})
+	}
+}
+
+func TestCheckBoundsResourceAttributes(t *testing.T) {
+	attributes := make([]string, 0, maxResourceCount+1)
+	for index := 0; index <= maxResourceCount; index++ {
+		attributes = append(attributes, fmt.Sprintf("%q:%q", fmt.Sprintf("custom.%d", index), "value"))
+	}
+	input := strings.Replace(validRecord, `"service.name":"orders"`, `"service.name":"orders",`+strings.Join(attributes, ","), 1)
+	if _, err := Check(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "resource attributes exceed") {
+		t.Fatalf("Check() error = %v", err)
+	}
+}
+
+func TestCheckPreservesLargeIntegerAsScalar(t *testing.T) {
+	input := strings.Replace(validRecord, `"http.response.status_code":200`, `"event.sequence":9007199254740993`, 1)
+	if _, err := Check(strings.NewReader(input)); err != nil {
+		t.Fatalf("Check() error = %v", err)
 	}
 }
 

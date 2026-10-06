@@ -7,16 +7,19 @@ alone cannot distinguish versions, replicas, or environments, so the checker
 requires all four identity fields. Log trace fields follow the W3C identifier
 widths and are paired to prevent incomplete correlation.
 
-The checker accepts a deliberately narrow application log envelope instead of
+The checker accepts a deliberately narrow, stable application log envelope instead of
 attempting to validate every OTLP representation. SDKs and Collectors handle
 wire-format translation. The command checks the service-controlled boundary
-before records enter that pipeline.
+before records enter that pipeline. Its consumer interface is the documented
+NDJSON fields, `otelcheck [FILE]`, standard input, and exit codes. Go packages
+under `internal` are not a public library interface.
 
 ## Redaction boundary
 
 The application should avoid collecting sensitive values. The checker rejects
-known sensitive keys and risky complete URLs. The Collector repeats deletion
-for the same attribute keys on every signal as defense in depth. Neither layer
+known sensitive keys, sensitive key segments, and risky complete URLs. The
+Collector repeats deletion for signal and resource attributes as defense in
+depth. Neither layer
 parses arbitrary message text, and neither should be described as proof that a
 record contains no secret.
 
@@ -36,3 +39,8 @@ specific resource detection, and access controls around every listening port.
 No sampling policy is included. Head or tail sampling changes evidence and cost
 in workload-specific ways, so it requires an explicit decision supported by
 traffic and incident requirements.
+
+The local receiver binds all container interfaces so the host can reach it, but
+Compose publishes the ports only on loopback. Production receivers require
+network isolation, authentication, and TLS. The local debug exporter is not a
+production backend and offers no durability guarantee.

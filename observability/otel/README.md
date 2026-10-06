@@ -26,12 +26,25 @@ carry credentials and personal data. This is a guardrail, not a general secret
 scanner. Producers must still allowlist attributes and avoid putting sensitive
 values in messages.
 
+Sensitive key segments are rejected, so names such as `auth.token`,
+`app_secret`, and `database-password` cannot bypass the exact-key rules.
+Resource attributes are bounded separately. JSON numbers remain numbers without
+being rounded through a floating-point representation.
+
 ## Use
 
 ```console
 $ go build -o bin/otelcheck ./cmd/otelcheck
 $ bin/otelcheck testdata/valid.ndjson
 validated 2 record(s)
+```
+
+The executable consumer example emits one correlated request record and checks
+it through the public command interface:
+
+```console
+$ make consumer
+validated 1 record(s)
 ```
 
 Input defaults to standard input. Invalid input exits 1. File and argument
@@ -41,7 +54,6 @@ line number. A line is limited to 256 KiB.
 Run the local pipeline:
 
 ```console
-$ docker compose up -d --wait
 $ make smoke
 $ docker compose logs collector
 ```
@@ -49,14 +61,16 @@ $ docker compose logs collector
 OTLP/gRPC, OTLP/HTTP, and Collector health ports are published only on host
 loopback. The example exporter writes detailed telemetry to Collector output.
 Do not use the debug exporter for production volume or sensitive workloads.
+`make smoke` runs the Collector as the invoking non-root UID and GID, including
+on hosts that create checkout files with restrictive permissions.
 
 ## Validation
 
 ```console
-$ make check test build fixtures
-$ make collector-validate
-$ make smoke
+$ make ci
 $ go mod verify
 ```
 
-See [the design notes](docs/design.md) for tradeoffs and extension boundaries.
+See [the design notes](docs/design.md) for tradeoffs and extension boundaries,
+and [the runbook](docs/runbook.md) for adoption, diagnosis, upgrades, and
+rollback.
