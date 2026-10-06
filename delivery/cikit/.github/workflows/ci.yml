@@ -11,3 +11,9 @@ permissions:
 jobs:
   validate:
     uses: ./.github/workflows/go.yml
+  container-consumer:
+    uses: ./.github/workflows/container.yml
+  terraform-consumer:
+    uses: ./.github/workflows/terraform.yml
+    with:
+      terraform-version: "1.16.2"

@@ -14,6 +14,7 @@ permissions:
   contents: read
 jobs:
   test:
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -29,6 +30,51 @@ func TestValidWorkflow(t *testing.T) {
 	}
 	if len(findings) != 0 {
 		t.Fatalf("unexpected findings: %+v", findings)
+	}
+}
+
+func TestRejectsUnexpectedRunnerAndJobCapabilities(t *testing.T) {
+	source := strings.Replace(valid, "runs-on: ubuntu-24.04", "runs-on: self-hosted\n    environment: production\n    services: {}\n    continue-on-error: true", 1)
+	findings, err := Source([]byte(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{"ubuntu-24.04", "environment", "services", "continue-on-error"} {
+		if !contains(findings, fragment) {
+			t.Errorf("missing %q: %+v", fragment, findings)
+		}
+	}
+}
+
+func TestRejectsDuplicateKeysAndAliases(t *testing.T) {
+	if _, err := Source([]byte(valid + "permissions:\n  contents: read\n")); err == nil || !strings.Contains(err.Error(), "duplicate") {
+		t.Fatalf("expected duplicate-key error, got %v", err)
+	}
+	alias := "name: &label test\non:\n  workflow_call:\npermissions:\n  contents: read\njobs:\n  test:\n    name: *label\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    steps: []\n"
+	if _, err := Source([]byte(alias)); err == nil || !strings.Contains(err.Error(), "aliases") {
+		t.Fatalf("expected alias error, got %v", err)
+	}
+}
+
+func TestFileRejectsSymlinkAndOversizedInput(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "workflow.yml")
+	if err := os.WriteFile(target, []byte(valid), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.yml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := File(link); err == nil || !strings.Contains(err.Error(), "regular file") {
+		t.Fatalf("expected symlink rejection, got %v", err)
+	}
+	large := filepath.Join(dir, "large.yml")
+	if err := os.WriteFile(large, make([]byte, maxWorkflowSize+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := File(large); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("expected size rejection, got %v", err)
 	}
 }
 

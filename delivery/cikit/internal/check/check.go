@@ -15,6 +15,8 @@ var (
 	imageDigest = regexp.MustCompile(`^docker://[^@]+@sha256:[0-9a-f]{64}$`)
 )
 
+const maxWorkflowSize = 1 << 20
+
 type Finding struct {
 	Line    int
 	Column  int
@@ -22,6 +24,16 @@ type Finding struct {
 }
 
 func File(path string) ([]Finding, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("workflow must be a regular file")
+	}
+	if info.Size() > maxWorkflowSize {
+		return nil, fmt.Errorf("workflow exceeds %d bytes", maxWorkflowSize)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -36,6 +48,9 @@ func Source(data []byte) ([]Finding, error) {
 	}
 	if len(document.Content) != 1 || document.Content[0].Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("workflow must be a YAML mapping")
+	}
+	if err := rejectUnsafeYAML(document.Content[0]); err != nil {
+		return nil, err
 	}
 	root := document.Content[0]
 	var findings []Finding
@@ -69,6 +84,15 @@ func Source(data []byte) ([]Finding, error) {
 		if value(job, "permissions") != nil {
 			findings = append(findings, at(jobName, "job permissions must inherit the read-only top-level policy"))
 		}
+		runner := value(job, "runs-on")
+		if runner == nil || runner.Kind != yaml.ScalarNode || runner.Value != "ubuntu-24.04" {
+			findings = append(findings, atNode(runner, jobName, "job must run on ubuntu-24.04"))
+		}
+		for _, forbidden := range []string{"container", "environment", "services", "continue-on-error"} {
+			if node := value(job, forbidden); node != nil {
+				findings = append(findings, at(node, "job must not set "+forbidden))
+			}
+		}
 		steps := value(job, "steps")
 		if steps == nil || steps.Kind != yaml.SequenceNode {
 			continue
@@ -78,6 +102,28 @@ func Source(data []byte) ([]Finding, error) {
 		}
 	}
 	return findings, nil
+}
+
+func rejectUnsafeYAML(node *yaml.Node) error {
+	if node.Kind == yaml.AliasNode || node.Anchor != "" {
+		return fmt.Errorf("YAML aliases and anchors are not supported at line %d", node.Line)
+	}
+	if node.Kind == yaml.MappingNode {
+		seen := make(map[string]struct{}, len(node.Content)/2)
+		for i := 0; i < len(node.Content); i += 2 {
+			key := node.Content[i]
+			if _, ok := seen[key.Value]; ok {
+				return fmt.Errorf("duplicate mapping key %q at line %d", key.Value, key.Line)
+			}
+			seen[key.Value] = struct{}{}
+		}
+	}
+	for _, child := range node.Content {
+		if err := rejectUnsafeYAML(child); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func integer(node *yaml.Node) (int, error) {
