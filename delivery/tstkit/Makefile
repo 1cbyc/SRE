@@ -1,4 +1,6 @@
-.PHONY: check test build examples deps
+.PHONY: check test build examples deps ci
+
+ci: check test build deps examples
 
 check:
 	test -z "$$(gofmt -l .)"

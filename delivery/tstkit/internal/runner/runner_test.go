@@ -18,10 +18,12 @@ func TestParse(t *testing.T) {
 		want    Config
 		wantErr bool
 	}{
-		{name: "defaults", args: []string{"--", "go", "test", "./..."}, want: Config{Command: []string{"go", "test", "./..."}, Image: "postgres:17.6-alpine3.22", Timeout: 2 * time.Minute}},
+		{name: "defaults", args: []string{"--", "go", "test", "./..."}, want: Config{Command: []string{"go", "test", "./..."}, Image: DefaultImage, Timeout: 2 * time.Minute}},
 		{name: "overrides", args: []string{"--image", "postgres:17", "--timeout", "45s", "--", "pytest"}, want: Config{Command: []string{"pytest"}, Image: "postgres:17", Timeout: 45 * time.Second}},
 		{name: "missing command", args: []string{"--"}, wantErr: true},
 		{name: "unknown option", args: []string{"--quiet", "--", "true"}, wantErr: true},
+		{name: "image whitespace", args: []string{"--image", " postgres:18", "--", "true"}, wantErr: true},
+		{name: "image too long", args: []string{"--image", strings.Repeat("x", maxImageLength+1), "--", "true"}, wantErr: true},
 		{name: "zero timeout", args: []string{"--timeout", "0s", "--", "true"}, wantErr: true},
 		{name: "excessive timeout", args: []string{"--timeout", "31m", "--", "true"}, wantErr: true},
 	}
@@ -125,6 +127,20 @@ func TestRunFailurePaths(t *testing.T) {
 	}
 }
 
+func TestRunRejectsInvalidProgrammaticConfig(t *testing.T) {
+	tests := []Config{
+		{Image: "postgres:18", Timeout: time.Second},
+		{Command: []string{"test"}, Timeout: time.Second},
+		{Command: []string{"test"}, Image: "postgres:18"},
+	}
+	for _, config := range tests {
+		exitCode, err := Run(context.Background(), config, fakeProvisioner{}, &fakeProcess{}, nil, nil, io.Discard, io.Discard)
+		if exitCode != 2 || !errors.Is(err, ErrInvalidConfig) {
+			t.Fatalf("config=%#v exit=%d err=%v", config, exitCode, err)
+		}
+	}
+}
+
 func TestRunPreservesChildExitCode(t *testing.T) {
 	command := exec.Command("false")
 	err := command.Run()
@@ -139,5 +155,23 @@ func TestRunTimesOutAndCleansUp(t *testing.T) {
 	exitCode, err := Run(context.Background(), Config{Command: []string{"test"}, Image: "postgres:17", Timeout: 5 * time.Millisecond}, fakeProvisioner{database: database}, &fakeProcess{wait: true}, nil, nil, io.Discard, io.Discard)
 	if exitCode != 124 || !errors.Is(err, context.DeadlineExceeded) || database.closeCall != 1 {
 		t.Fatalf("exit=%d err=%v close=%d", exitCode, err, database.closeCall)
+	}
+}
+
+func TestRunCancellationIsDistinctFromTimeout(t *testing.T) {
+	database := &fakeDatabase{url: "postgres://test"}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	exitCode, err := Run(ctx, Config{Command: []string{"test"}, Image: "postgres:18", Timeout: time.Second}, fakeProvisioner{database: database}, &fakeProcess{wait: true}, nil, nil, io.Discard, io.Discard)
+	if exitCode != 130 || !errors.Is(err, context.Canceled) || database.closeCall != 1 {
+		t.Fatalf("exit=%d err=%v close=%d", exitCode, err, database.closeCall)
+	}
+}
+
+func TestExecutorDeadlineReturnsTimeoutCode(t *testing.T) {
+	database := &fakeDatabase{url: "postgres://test"}
+	exitCode, err := Run(context.Background(), Config{Command: []string{"go", "version"}, Image: "postgres:18", Timeout: time.Nanosecond}, fakeProvisioner{database: database}, Executor{}, nil, nil, io.Discard, io.Discard)
+	if exitCode != 124 || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("exit=%d err=%v", exitCode, err)
 	}
 }

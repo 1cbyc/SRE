@@ -12,6 +12,10 @@ import (
 
 const DatabaseURLEnvironment = "TSTKIT_DATABASE_URL"
 
+const DefaultImage = "postgres:18.6-alpine3.24@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873"
+
+const maxImageLength = 512
+
 var ErrInvalidConfig = errors.New("invalid configuration")
 
 type Config struct {
@@ -45,7 +49,7 @@ func (Executor) Run(ctx context.Context, command, environment []string, stdin io
 }
 
 func Parse(args []string) (Config, error) {
-	config := Config{Image: "postgres:17.6-alpine3.22", Timeout: 2 * time.Minute}
+	config := Config{Image: DefaultImage, Timeout: 2 * time.Minute}
 	for len(args) > 0 && args[0] != "--" {
 		switch args[0] {
 		case "--image":
@@ -70,10 +74,16 @@ func Parse(args []string) (Config, error) {
 		return Config{}, fmt.Errorf("%w: expected -- followed by a command", ErrInvalidConfig)
 	}
 	config.Command = append([]string(nil), args[1:]...)
+	if err := validate(config); err != nil {
+		return Config{}, err
+	}
 	return config, nil
 }
 
 func Run(ctx context.Context, config Config, provisioner Provisioner, process Process, environment []string, stdin io.Reader, stdout, stderr io.Writer) (exitCode int, err error) {
+	if err := validate(config); err != nil {
+		return 2, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, config.Timeout)
 	defer cancel()
 
@@ -98,16 +108,36 @@ func Run(ctx context.Context, config Config, provisioner Provisioner, process Pr
 	}
 	environment = replaceEnvironment(environment, DatabaseURLEnvironment, databaseURL)
 	if err := process.Run(ctx, config.Command, environment, stdin, stdout, stderr); err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return 124, fmt.Errorf("child command deadline: %w", ctx.Err())
+		}
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return 130, fmt.Errorf("child command canceled: %w", ctx.Err())
+		}
 		var exitError *exec.ExitError
 		if errors.As(err, &exitError) {
-			return exitError.ExitCode(), nil
-		}
-		if ctx.Err() != nil {
-			return 124, fmt.Errorf("child command deadline: %w", ctx.Err())
+			code := exitError.ExitCode()
+			if code >= 0 {
+				return code, nil
+			}
+			return 1, fmt.Errorf("child command terminated without an exit code: %w", err)
 		}
 		return 1, fmt.Errorf("run child command: %w", err)
 	}
 	return 0, nil
+}
+
+func validate(config Config) error {
+	if len(config.Command) == 0 || strings.TrimSpace(config.Command[0]) == "" {
+		return fmt.Errorf("%w: command is required", ErrInvalidConfig)
+	}
+	if strings.TrimSpace(config.Image) != config.Image || len(config.Image) == 0 || len(config.Image) > maxImageLength {
+		return fmt.Errorf("%w: image must contain 1 to %d characters without surrounding whitespace", ErrInvalidConfig, maxImageLength)
+	}
+	if config.Timeout <= 0 || config.Timeout > 30*time.Minute {
+		return fmt.Errorf("%w: timeout must be greater than zero and at most 30m", ErrInvalidConfig)
+	}
+	return nil
 }
 
 func replaceEnvironment(environment []string, key, value string) []string {

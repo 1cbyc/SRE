@@ -7,9 +7,14 @@ including SQL syntax, transactions, constraints, and driver behavior. A mock
 cannot establish those properties. Repeating container lifecycle code in each
 language also creates inconsistent timeouts and cleanup behavior.
 
-## Scope
+## Stable consumer interface
 
-The first release provides one process boundary:
+The supported interface is the `tstkit` command, its options and separator,
+`TSTKIT_DATABASE_URL`, and the documented exit codes. Internal Go packages are
+not a library API. A consumer can therefore update the binary without sharing
+container lifecycle code or linking this module.
+
+The command provides one process boundary:
 
 1. Parse a bounded image and deadline configuration.
 2. Start one PostgreSQL container with a module-level readiness strategy.
@@ -17,8 +22,9 @@ The first release provides one process boundary:
 4. Run one command directly, without shell expansion.
 5. Return the command's exit code and stop the container.
 
-The examples are executable evidence for Go, Python, and Node.js. They are not
-application templates.
+The examples exercise migrations, transactions, constraints, and JSONB from
+Go, Python, and Node.js. They are executable consumer evidence, not application
+templates.
 
 ## Decisions
 
@@ -44,12 +50,17 @@ changes a successful run into failure because leaked infrastructure is a test
 failure. A prior child failure keeps its exit code while the cleanup error is
 still returned for diagnosis.
 
+The default image uses an immutable multi-platform digest. A tag and version
+remain in the reference so reviewers can see the upstream release. Overrides
+are accepted for compatibility testing, but callers own the repeatability and
+support implications of an override.
+
 ## Non-goals
 
-This release does not manage production databases, reuse database state, run
-application migrations, coordinate multiple dependencies, hide Docker, or
-publish packages. Redis and queue patterns should be added only when their
-lifecycle and failure behavior have focused tests.
+This tool does not manage production databases, reuse database state, run
+application migrations on behalf of the child, coordinate multiple
+dependencies, hide Docker, or publish packages. Redis and queue patterns should
+be added only when their lifecycle and failure behavior have focused tests.
 
 ## Extension points
 
