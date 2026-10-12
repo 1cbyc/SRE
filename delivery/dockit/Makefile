@@ -1,4 +1,4 @@
-.PHONY: check test build policy compose image-smoke ci
+.PHONY: check test build policy compose compose-smoke image-smoke acceptance ci
 
 check:
 	test -z "$$(gofmt -l $$(find . -name '*.go' -type f))"
@@ -17,7 +17,12 @@ policy: build
 compose:
 	docker compose -f compose/dependencies.yml config --quiet
 
+compose-smoke: compose
+	go run ./cmd/compose-smoke
+
 image-smoke: policy
 	go run ./cmd/smoke
+
+acceptance: image-smoke compose-smoke
 
 ci: check test policy compose

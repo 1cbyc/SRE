@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.20
-FROM node:24.20.0-alpine3.23@sha256:0388af2af070cd4736a1567cfed02469ba117848845b4165d87a333edb53d2ca
+FROM node:24.21.0-alpine3.24@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --chown=10001:10001 package.json server.mjs health.mjs ./
