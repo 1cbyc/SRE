@@ -38,6 +38,19 @@ deny contains msg if {
 
 deny contains msg if {
   input.kind == "Deployment"
+  input.spec.template.spec.securityContext.seccompProfile.type != "RuntimeDefault"
+  msg := sprintf("Deployment %s must use the runtime-default seccomp profile", [input.metadata.name])
+}
+
+deny contains msg if {
+  input.kind == "Deployment"
+  some container in input.spec.template.spec.containers
+  not "ALL" in container.securityContext.capabilities.drop
+  msg := sprintf("Deployment %s container %s must drop all capabilities", [input.metadata.name, container.name])
+}
+
+deny contains msg if {
+  input.kind == "Deployment"
   some container in input.spec.template.spec.containers
   not container.resources.requests.cpu
   msg := sprintf("Deployment %s container %s has no CPU request", [input.metadata.name, container.name])
@@ -75,4 +88,29 @@ deny contains msg if {
   input.kind == "Service"
   input.spec.type != "ClusterIP"
   msg := sprintf("Service %s must remain internal by default", [input.metadata.name])
+}
+
+deny contains msg if {
+  input.kind == "Service"
+  some key, value in input.spec.selector
+  input.metadata.labels[key] != value
+  msg := sprintf("Service %s selector must match its workload labels", [input.metadata.name])
+}
+
+deny contains msg if {
+  input.kind == "ServiceAccount"
+  input.automountServiceAccountToken != false
+  msg := sprintf("ServiceAccount %s must disable token mounting", [input.metadata.name])
+}
+
+deny contains msg if {
+  input.kind == "NetworkPolicy"
+  not "Ingress" in input.spec.policyTypes
+  msg := sprintf("NetworkPolicy %s must isolate ingress", [input.metadata.name])
+}
+
+deny contains msg if {
+  input.kind == "NetworkPolicy"
+  not "Egress" in input.spec.policyTypes
+  msg := sprintf("NetworkPolicy %s must isolate egress", [input.metadata.name])
 }

@@ -14,9 +14,11 @@ The rolling strategy keeps existing capacity during replacement. The production 
 
 ## Compatibility
 
-Rendered objects use stable APIs available in Kubernetes 1.34. Validate against the exact target minor before adoption. The `unhealthyPodEvictionPolicy` field requires Kubernetes 1.27 or later. Removing it is the compatibility path for an older cluster, but that changes node-drain behavior and must be reviewed.
+Rendered objects use stable APIs available in Kubernetes 1.37, and the executable consumer test runs that minor in a disposable Kind cluster. Validate against the exact target minor before adoption. The `unhealthyPodEvictionPolicy` field requires Kubernetes 1.27 or later. Removing it is the compatibility path for an older cluster, but that changes node-drain behavior and must be reviewed.
 
 Treat resource names, label keys, the named port, image token, probes, and ConfigMap references as the consumer interface. Upgrade by rendering the old and new revisions, reviewing their object diff, validating with the target API server, and rolling out to a non-production namespace first.
+
+Policy checks are guardrails for the rendered workload, not an admission controller. They require digest-pinned images, internal Services, matching Service selectors, disabled service-account token mounts, restricted container controls, probes, and resource boundaries. Focused Rego unit tests cover mutable images, privilege escalation, writable roots, retained capabilities, selector drift, and token mounting. Consumers should keep equivalent admission controls at the cluster boundary.
 
 ## Rollback
 

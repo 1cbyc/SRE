@@ -8,6 +8,7 @@
 - Confirm the namespace enforces the expected Pod Security profile and the cluster network plugin enforces NetworkPolicy.
 - Confirm callers and required egress destinations match explicit policy selectors.
 - Confirm metrics are available before enabling the HorizontalPodAutoscaler.
+- Run `make integration` after changing names, selectors, probes, ports, or Kustomize transformers. It proves the complete development overlay in a disposable cluster but does not replace a target-cluster dry run.
 
 ## Verify rollout
 
@@ -20,6 +21,8 @@ Pending pods commonly indicate resource pressure, restricted topology, or Pod Se
 ## Roll back
 
 Revert to the last reviewed base revision and image digest, render again, inspect the diff, and apply it. Watch the replacement rollout and repeat the representative request. If the new release changed an external schema or irreversible data, application rollback may be unsafe even when Kubernetes accepts the old manifest.
+
+If a base upgrade fails before application, restore the previous immutable Git revision in the consumer's Kustomize reference. If it fails during rollout, pause further delivery, collect Deployment events and pod logs, revert the base revision and image digest together, and verify the old Service path. Do not bypass policy or Pod Security settings to recover a workload whose image violates the runtime contract.
 
 ## Remove safely
 
