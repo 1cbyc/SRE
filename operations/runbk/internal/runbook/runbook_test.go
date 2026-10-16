@@ -26,7 +26,7 @@ func TestEveryTemplateRendersAndChecks(t *testing.T) {
 }
 
 func TestRenderRejectsInvalidBoundaryValues(t *testing.T) {
-	tests := []Values{{"", "team", "2026-12-01"}, {"svc\n# injected", "team", "2026-12-01"}, {"svc", "", "2026-12-01"}, {"svc", "team", "tomorrow"}}
+	tests := []Values{{"", "team", "2026-12-01"}, {"svc\n# injected", "team", "2026-12-01"}, {"svc", "", "2026-12-01"}, {"svc", "team", "tomorrow"}, {"{{SERVICE}}", "team", "2026-12-01"}, {strings.Repeat("s", maxValueLength+1), "team", "2026-12-01"}}
 	for _, values := range tests {
 		if _, err := Render("incident", values); err == nil {
 			t.Errorf("Render(%+v) succeeded", values)
@@ -34,6 +34,36 @@ func TestRenderRejectsInvalidBoundaryValues(t *testing.T) {
 	}
 	if _, err := Render("other", Values{"svc", "team", "2026-12-01"}); err == nil {
 		t.Error("unknown type succeeded")
+	}
+}
+
+func TestCheckIgnoresFencedExamples(t *testing.T) {
+	data, err := Render("incident", Values{"orders", "platform", "2026-12-01"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, []byte("\n```markdown\nRunbook type: other\nOwner: example\n## Impact\n```not a closing fence\n{{FIELD}}\n```\n")...)
+	findings, err := inspect("example.md", strings.NewReader(string(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("fenced example produced findings: %+v", findings)
+	}
+}
+
+func TestCheckRejectsDuplicateRunbookType(t *testing.T) {
+	data, err := Render("incident", Values{"orders", "platform", "2026-12-01"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, []byte("\nRunbook type: incident\n")...)
+	findings, err := inspect("duplicate.md", strings.NewReader(string(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || findings[0].Message != "duplicate metadata: Runbook type" {
+		t.Fatalf("findings: %+v", findings)
 	}
 }
 

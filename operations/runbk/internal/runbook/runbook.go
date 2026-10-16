@@ -13,14 +13,15 @@ import (
 )
 
 const maxSize = 1 << 20
+const maxValueLength = 128
 
 var placeholder = regexp.MustCompile(`\{\{[A-Z][A-Z0-9_]*\}\}`)
 
 type Values struct{ Service, Owner, ReviewDate string }
 type Finding struct {
-	Path    string
-	Line    int
-	Message string
+	Path    string `json:"path"`
+	Line    int    `json:"line"`
+	Message string `json:"message"`
 }
 
 func Render(name string, values Values) ([]byte, error) {
@@ -28,11 +29,11 @@ func Render(name string, values Values) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown runbook type %q", name)
 	}
-	if strings.TrimSpace(values.Service) == "" || strings.ContainsAny(values.Service, "\r\n") {
-		return nil, errors.New("service must be a non-empty single line")
+	if err := validateValue("service", values.Service); err != nil {
+		return nil, err
 	}
-	if strings.TrimSpace(values.Owner) == "" || strings.ContainsAny(values.Owner, "\r\n") {
-		return nil, errors.New("owner must be a non-empty single line")
+	if err := validateValue("owner", values.Owner); err != nil {
+		return nil, err
 	}
 	if _, err := time.Parse("2006-01-02", values.ReviewDate); err != nil {
 		return nil, errors.New("review date must use YYYY-MM-DD")
@@ -40,6 +41,21 @@ func Render(name string, values Values) ([]byte, error) {
 	body := fmt.Sprintf(header, name) + d.Body
 	replacer := strings.NewReplacer("{{SERVICE}}", values.Service, "{{OWNER}}", values.Owner, "{{REVIEW_DATE}}", values.ReviewDate)
 	return []byte(replacer.Replace(body)), nil
+}
+
+func validateValue(name, value string) error {
+	if strings.TrimSpace(value) == "" || len(value) > maxValueLength {
+		return fmt.Errorf("%s must contain 1 to %d characters", name, maxValueLength)
+	}
+	if placeholder.MatchString(value) {
+		return fmt.Errorf("%s must not contain a template placeholder", name)
+	}
+	for _, r := range value {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("%s must not contain control characters", name)
+		}
+	}
+	return nil
 }
 
 func WriteNew(path string, content []byte) error {
@@ -91,12 +107,33 @@ func inspect(path string, r io.Reader) ([]Finding, error) {
 	scanner.Buffer(make([]byte, 4096), maxSize+1)
 	lines := []string{}
 	kind := ""
+	kindCount := 0
 	seen := map[string]int{}
+	ignored := []bool{}
+	fence := rune(0)
+	fenceLength := 0
 	for scanner.Scan() {
 		lines = append(lines, scanner.Text())
 		line := scanner.Text()
+		marker, markerLength := fenceMarker(line)
+		if fence != 0 {
+			ignored = append(ignored, true)
+			if isClosingFence(line, fence, fenceLength) {
+				fence = 0
+				fenceLength = 0
+			}
+			continue
+		}
+		if marker != 0 {
+			ignored = append(ignored, true)
+			fence = marker
+			fenceLength = markerLength
+			continue
+		}
+		ignored = append(ignored, false)
 		if strings.HasPrefix(line, "Runbook type: ") {
 			kind = strings.TrimSpace(strings.TrimPrefix(line, "Runbook type: "))
+			kindCount++
 		}
 		if strings.HasPrefix(line, "## ") {
 			seen[strings.TrimSpace(strings.TrimPrefix(line, "## "))]++
@@ -106,6 +143,9 @@ func inspect(path string, r io.Reader) ([]Finding, error) {
 		return nil, err
 	}
 	findings := []Finding{}
+	if kindCount > 1 {
+		findings = append(findings, Finding{path, 1, "duplicate metadata: Runbook type"})
+	}
 	if kind == "" {
 		findings = append(findings, Finding{path, 1, "missing Runbook type metadata"})
 		return findings, nil
@@ -116,6 +156,9 @@ func inspect(path string, r io.Reader) ([]Finding, error) {
 		return findings, nil
 	}
 	for i, line := range lines {
+		if ignored[i] {
+			continue
+		}
 		if token := placeholder.FindString(line); token != "" {
 			findings = append(findings, Finding{path, i + 1, "unresolved placeholder " + token})
 		}
@@ -126,14 +169,17 @@ func inspect(path string, r io.Reader) ([]Finding, error) {
 			findings = append(findings, Finding{path, 1, "missing section: " + section})
 		} else if count > 1 {
 			findings = append(findings, Finding{path, 1, "duplicate section: " + section})
-		} else if !sectionHasContent(lines, section) {
+		} else if !sectionHasContent(lines, ignored, section) {
 			findings = append(findings, Finding{path, 1, "empty section: " + section})
 		}
 	}
 	for _, field := range []string{"Owner: ", "Last reviewed: "} {
 		found := 0
 		value := ""
-		for _, line := range lines {
+		for i, line := range lines {
+			if ignored[i] {
+				continue
+			}
 			if strings.HasPrefix(line, field) && strings.TrimSpace(strings.TrimPrefix(line, field)) != "" {
 				found++
 				value = strings.TrimSpace(strings.TrimPrefix(line, field))
@@ -152,9 +198,25 @@ func inspect(path string, r io.Reader) ([]Finding, error) {
 	return findings, nil
 }
 
-func sectionHasContent(lines []string, section string) bool {
+func isClosingFence(line string, marker rune, minimum int) bool {
+	indent := len(line) - len(strings.TrimLeft(line, " "))
+	if indent > 3 {
+		return false
+	}
+	trimmed := line[indent:]
+	count := 0
+	for count < len(trimmed) && rune(trimmed[count]) == marker {
+		count++
+	}
+	return count >= minimum && strings.TrimSpace(trimmed[count:]) == ""
+}
+
+func sectionHasContent(lines []string, ignored []bool, section string) bool {
 	active := false
-	for _, line := range lines {
+	for i, line := range lines {
+		if ignored[i] {
+			continue
+		}
 		if line == "## "+section {
 			active = true
 			continue
@@ -167,4 +229,24 @@ func sectionHasContent(lines []string, section string) bool {
 		}
 	}
 	return false
+}
+
+func fenceMarker(line string) (rune, int) {
+	indent := len(line) - len(strings.TrimLeft(line, " "))
+	if indent > 3 {
+		return 0, 0
+	}
+	trimmed := line[indent:]
+	if len(trimmed) < 3 || (trimmed[0] != '`' && trimmed[0] != '~') {
+		return 0, 0
+	}
+	marker := trimmed[0]
+	count := 0
+	for count < len(trimmed) && trimmed[count] == marker {
+		count++
+	}
+	if count < 3 {
+		return 0, 0
+	}
+	return rune(marker), count
 }

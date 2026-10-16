@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -66,27 +67,57 @@ func newRunbook(args []string) int {
 }
 
 func check(args []string) int {
-	if len(args) == 0 {
+	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	format := fs.String("format", "text", "output format: text or json")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	paths := fs.Args()
+	if len(paths) == 0 {
 		fmt.Fprintln(os.Stderr, "check requires at least one file")
 		return 2
 	}
+	if *format != "text" && *format != "json" {
+		fmt.Fprintln(os.Stderr, "format must be text or json")
+		return 2
+	}
 	findings := 0
-	for _, path := range args {
+	all := []runbook.Finding{}
+	for _, path := range paths {
 		got, err := runbook.Check(path)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
 			return 2
 		}
-		for _, f := range got {
-			fmt.Printf("%s:%d: %s\n", f.Path, f.Line, f.Message)
+		if *format == "text" {
+			for _, f := range got {
+				fmt.Printf("%s:%d: %s\n", f.Path, f.Line, f.Message)
+			}
 		}
+		all = append(all, got...)
 		findings += len(got)
 	}
+	if *format == "json" {
+		result := struct {
+			Files    int               `json:"files"`
+			Findings []runbook.Finding `json:"findings"`
+			Valid    bool              `json:"valid"`
+		}{len(paths), all, findings == 0}
+		if err := json.NewEncoder(os.Stdout).Encode(result); err != nil {
+			fmt.Fprintln(os.Stderr, "write JSON:", err)
+			return 2
+		}
+	}
 	if findings > 0 {
-		fmt.Printf("%d finding(s)\n", findings)
+		if *format == "text" {
+			fmt.Printf("%d finding(s)\n", findings)
+		}
 		return 1
 	}
-	fmt.Printf("checked %d file(s): no findings\n", len(args))
+	if *format == "text" {
+		fmt.Printf("checked %d file(s): no findings\n", len(paths))
+	}
 	return 0
 }
 

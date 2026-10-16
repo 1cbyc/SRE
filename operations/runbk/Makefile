@@ -1,4 +1,6 @@
-.PHONY: check test build acceptance
+.PHONY: ci check test build acceptance consumer deps
+
+ci: check test build acceptance consumer deps
 
 check:
 	test -z "$$(gofmt -l .)"
@@ -17,4 +19,12 @@ acceptance: build
 	./bin/runbk new deployment --service checkout --owner payments --review-date 2026-12-01 --out dist/deployment.md
 	./bin/runbk check dist/deployment.md
 	./bin/runbk check examples/checkout-deployment.md
+	./bin/runbk check --format json examples/checkout-deployment.md | grep -q '"valid":true'
 	test "$$(./bin/runbk check testdata/incomplete.md >/dev/null; echo $$?)" = 1
+
+consumer: build
+	./bin/runbk check testdata/consumer/orders-incident.md
+	test "$$(./bin/runbk check testdata/consumer/stale-rollback.md >/dev/null; echo $$?)" = 1
+
+deps:
+	go mod verify
