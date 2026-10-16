@@ -12,8 +12,11 @@ build:
 
 smoke: build
 	./bin/secbox -root testdata/clean
+	./bin/secbox -root examples/consumer
 	./bin/secbox -root testdata/insecure -format sarif -output bin/insecure.sarif; test $$? -eq 1
 	python3 -m json.tool bin/insecure.sarif >/dev/null
+	./bin/secbox -root testdata/insecure -format json -output bin/insecure.json; test $$? -eq 1
+	python3 -c 'import json; r=json.load(open("bin/insecure.json", encoding="utf-8")); assert len(r["findings"]) == 7, r'
 
 ci: check test smoke
 

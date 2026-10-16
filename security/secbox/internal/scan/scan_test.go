@@ -10,7 +10,7 @@ import (
 
 func TestRepositoryClean(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, ".github/workflows/ci.yml", "name: ci\npermissions: read-all\njobs:\n  check:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n      - run: go test ./...\n")
+	write(t, root, ".github/workflows/ci.yml", "name: ci\npermissions: read-all\njobs:\n  check:\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - run: go test ./...\n")
 	write(t, root, "Dockerfile", "FROM example.invalid/base@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nUSER 10001:10001\n")
 	report, err := Repository(root, ".secbox.json")
 	if err != nil {
@@ -23,7 +23,7 @@ func TestRepositoryClean(t *testing.T) {
 
 func TestRepositoryFindsPolicyFailures(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, ".github/workflows/ci.yml", "jobs:\n  check:\n    permissions: write-all\n    steps:\n      - uses: actions/checkout@v4\n      - run: echo '${{ github.event.issue.title }}'\n")
+	write(t, root, ".github/workflows/ci.yml", "permissions: write-all\njobs:\n  check:\n    steps:\n      - uses: actions/checkout@v4\n      - run: echo '${{ github.event.issue.title }}'\n")
 	write(t, root, "Dockerfile", "FROM alpine:latest\nUSER root\n")
 	write(t, root, "deploy.sh", "exit 0\n")
 	write(t, root, ".env.production", "TOKEN=example\n")
@@ -31,7 +31,7 @@ func TestRepositoryFindsPolicyFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"actions/permissions", "actions/unpinned-use", "actions/untrusted-interpolation", "docker/mutable-base", "docker/nonroot-user", "repo/sensitive-file", "repo/shell-file"}
+	want := []string{"actions/write-all", "actions/job-timeout", "actions/unpinned-use", "actions/checkout-credentials", "actions/untrusted-interpolation", "docker/mutable-base", "docker/nonroot-user", "repo/sensitive-file", "repo/shell-file"}
 	for _, rule := range want {
 		if !hasRule(report, rule) {
 			t.Errorf("missing rule %s in %#v", rule, report.Findings)
@@ -41,7 +41,7 @@ func TestRepositoryFindsPolicyFailures(t *testing.T) {
 
 func TestRunBlockInterpolation(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, ".github/workflows/ci.yaml", "permissions: {}\njobs:\n  check:\n    steps:\n      - run: |\n          printf '%s' '${{ github.event.pull_request.title }}'\n")
+	write(t, root, ".github/workflows/ci.yaml", "permissions: {}\njobs:\n  check:\n    timeout-minutes: 5\n    steps:\n      - run: |\n          printf '%s' '${{ github.event.pull_request.title }}'\n")
 	report, err := Repository(root, ".secbox.json")
 	if err != nil {
 		t.Fatal(err)
@@ -53,13 +53,28 @@ func TestRunBlockInterpolation(t *testing.T) {
 
 func TestLocalAndDockerActionsAreAccepted(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, ".github/workflows/ci.yml", "permissions: {}\njobs:\n  check:\n    steps:\n      - uses: ./local\n      - uses: docker://alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n")
+	write(t, root, ".github/workflows/ci.yml", "permissions: {}\njobs:\n  check:\n    timeout-minutes: 5\n    steps:\n      - uses: ./local\n      - uses: docker://alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n")
 	report, err := Repository(root, ".secbox.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if hasRule(report, "actions/unpinned-use") {
 		t.Fatal(report.Findings)
+	}
+}
+
+func TestReusableWorkflowMustBePinnedWithoutJobTimeout(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".github/workflows/ci.yml", "permissions: {}\njobs:\n  shared:\n    uses: example/repository/.github/workflows/ci.yml@main\n")
+	report, err := Repository(root, ".secbox.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRule(report, "actions/unpinned-use") {
+		t.Fatal("missing reusable workflow pinning finding")
+	}
+	if hasRule(report, "actions/job-timeout") {
+		t.Fatal("reusable workflow caller cannot declare timeout-minutes")
 	}
 }
 
@@ -138,6 +153,34 @@ func TestInvalidConfiguration(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
+	}
+}
+
+func TestSensitiveContentFindsExactFormatsWithoutLeakingValues(t *testing.T) {
+	root := t.TempDir()
+	awsKey := "AKIA" + "ABCDEFGHIJKLMNOP"
+	githubToken := "ghp" + "_abcdefghijklmnopqrstuvwxyz0123456789"
+	privateKey := "-----BEGIN " + "PRIVATE KEY-----"
+	write(t, root, "config.txt", "key="+awsKey+"\ntoken="+githubToken+"\n"+privateKey+"\n")
+	report, err := Repository(root, ".secbox.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRule(report, "repo/credential-content") || !hasRule(report, "repo/private-key-content") {
+		t.Fatalf("findings = %#v", report.Findings)
+	}
+	for _, finding := range report.Findings {
+		if strings.Contains(finding.Message, awsKey) || strings.Contains(finding.Message, githubToken) {
+			t.Fatalf("finding leaks credential: %#v", finding)
+		}
+	}
+}
+
+func TestMalformedWorkflowFailsClosed(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".github/workflows/ci.yml", "jobs: [\n")
+	if _, err := Repository(root, ".secbox.json"); err == nil {
+		t.Fatal("malformed workflow accepted")
 	}
 }
 

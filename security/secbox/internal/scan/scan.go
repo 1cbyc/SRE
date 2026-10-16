@@ -17,10 +17,14 @@ import (
 const maxFileSize = 2 << 20
 
 var (
-	actionUse = regexp.MustCompile(`(?m)^\s*-?\s*uses:\s*([^\s#]+)`)
-	fullSHA   = regexp.MustCompile(`^[^@]+@[0-9a-fA-F]{40}$`)
-	eventExpr = regexp.MustCompile(`\$\{\{\s*github\.event\.`)
-	runStep   = regexp.MustCompile(`^-?\s*run:`)
+	fullSHA            = regexp.MustCompile(`^[^@]+@[0-9a-fA-F]{40}$`)
+	eventExpr          = regexp.MustCompile(`\$\{\{\s*github\.event\.`)
+	credentialPatterns = []*regexp.Regexp{
+		regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`),
+		regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{36,255}\b`),
+		regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{70,255}\b`),
+	}
+	privateKeyMarker = regexp.MustCompile(`-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----`)
 )
 
 func Repository(root, configPath string) (Report, error) {
@@ -152,8 +156,13 @@ func inspectFile(path, rel string, entry fs.DirEntry, cfg config) ([]Finding, er
 	if strings.ContainsRune(string(data), '\x00') {
 		return findings, nil
 	}
+	findings = append(findings, inspectSensitiveContent(rel, string(data), cfg)...)
 	if workflowPath(rel) {
-		findings = append(findings, inspectWorkflow(rel, string(data), cfg)...)
+		workflowFindings, err := inspectWorkflow(rel, data, cfg)
+		if err != nil {
+			return nil, fmt.Errorf("parse workflow %s: %w", rel, err)
+		}
+		findings = append(findings, workflowFindings...)
 	}
 	if dockerfile(base) {
 		findings = append(findings, inspectDockerfile(rel, string(data), cfg)...)
@@ -161,42 +170,17 @@ func inspectFile(path, rel string, entry fs.DirEntry, cfg config) ([]Finding, er
 	return findings, nil
 }
 
-func inspectWorkflow(path, body string, cfg config) []Finding {
+func inspectSensitiveContent(path, body string, cfg config) []Finding {
 	findings := make([]Finding, 0)
-	permissions := regexp.MustCompile(`(?m)^permissions:\s*(?:\{\s*\}|read-all|write-all)?\s*(?:#.*)?$`).FindStringIndex(body)
-	if permissions == nil {
-		findings = add(findings, cfg, Finding{"actions/permissions", "error", path, 1, "workflow has no top-level permissions declaration"})
-	}
-	for _, match := range actionUse.FindAllStringSubmatchIndex(body, -1) {
-		ref := body[match[2]:match[3]]
-		if strings.HasPrefix(ref, "./") || strings.HasPrefix(ref, "docker://") {
-			continue
+	for line, text := range strings.Split(body, "\n") {
+		if privateKeyMarker.MatchString(text) {
+			findings = add(findings, cfg, Finding{"repo/private-key-content", "error", path, line + 1, "private key material is present"})
 		}
-		if !fullSHA.MatchString(ref) {
-			findings = add(findings, cfg, Finding{"actions/unpinned-use", "error", path, lineAt(body, match[0]), "action reference is not pinned to a full commit SHA"})
-		}
-	}
-	scanner := bufio.NewScanner(strings.NewReader(body))
-	line := 0
-	inRunBlock := false
-	runIndent := 0
-	for scanner.Scan() {
-		line++
-		text := scanner.Text()
-		trimmed := strings.TrimSpace(text)
-		indent := len(text) - len(strings.TrimLeft(text, " "))
-		if runStep.MatchString(trimmed) {
-			inRunBlock, runIndent = true, indent
-			if eventExpr.MatchString(trimmed) {
-				findings = add(findings, cfg, Finding{"actions/untrusted-interpolation", "error", path, line, "run step directly interpolates attacker-controlled event data"})
+		for _, pattern := range credentialPatterns {
+			if pattern.MatchString(text) {
+				findings = add(findings, cfg, Finding{"repo/credential-content", "error", path, line + 1, "a known credential format is present"})
+				break
 			}
-			continue
-		}
-		if inRunBlock && trimmed != "" && indent <= runIndent {
-			inRunBlock = false
-		}
-		if inRunBlock && eventExpr.MatchString(text) {
-			findings = add(findings, cfg, Finding{"actions/untrusted-interpolation", "error", path, line, "run step directly interpolates attacker-controlled event data"})
 		}
 	}
 	return findings
@@ -280,4 +264,3 @@ func dockerfile(base string) bool {
 func sensitiveName(base string) bool {
 	return base == ".env" || strings.HasPrefix(base, ".env.") || strings.HasSuffix(base, ".pem") || strings.HasSuffix(base, ".key") || base == "id_rsa" || base == "id_ed25519"
 }
-func lineAt(body string, offset int) int { return strings.Count(body[:offset], "\n") + 1 }
