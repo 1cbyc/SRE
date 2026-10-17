@@ -1,8 +1,6 @@
 package plat
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -29,31 +27,9 @@ func checkCommand(args []string, stdout, stderr io.Writer) error {
 		return errors.New("unexpected positional arguments")
 	}
 	manifestPath := filepath.Join(*dir, manifestName)
-	manifestInfo, err := os.Lstat(manifestPath)
+	m, _, err := readManifest(manifestPath)
 	if err != nil {
-		return fmt.Errorf("inspect manifest: %w", err)
-	}
-	if !manifestInfo.Mode().IsRegular() {
-		return errors.New("manifest must be a regular file")
-	}
-	data, err := os.ReadFile(manifestPath)
-	if err != nil {
-		return fmt.Errorf("read manifest: %w", err)
-	}
-	if len(data) > 1<<20 {
-		return errors.New("manifest exceeds 1 MiB")
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var m Manifest
-	if err := dec.Decode(&m); err != nil {
-		return fmt.Errorf("decode manifest: %w", err)
-	}
-	if dec.Decode(&struct{}{}) != io.EOF {
-		return errors.New("manifest must contain one JSON value")
-	}
-	if m.Schema != 1 {
-		return fmt.Errorf("unsupported schema %d", m.Schema)
+		return err
 	}
 	want, err := buildManifest(m.Project, m.Stack, joinCapabilities(m.Capabilities))
 	if err != nil {

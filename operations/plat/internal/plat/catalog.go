@@ -5,16 +5,16 @@ type asset struct {
 }
 
 var catalog = map[string]asset{
-	"pykit":  {"pykit", "8a8fe08b28a4e3095c7cfae3a989dacb18ca0d70", "Python service foundation"},
-	"gokit":  {"gokit", "154dd77d3fe7172a4b5b68b804987aa7de391168", "Go service foundation"},
-	"tskit":  {"tskit", "b59636ca24e3f3b0546467b2303ddebb6d7e7154", "TypeScript service foundation"},
-	"specs":  {"specs", "1164fa2e6b004d8fd78435a95915e6ca575c1b3e", "HTTP API conventions"},
-	"tstkit": {"tstkit", "f71479a04fb3ef5ee2b01e06b6899214dcc0cef8", "real-dependency test patterns"},
-	"otel":   {"otel", "ac3df0d52b7bc0e131c25aeb93dc9ea44af8fcfc", "telemetry conventions"},
-	"cikit":  {"cikit", "e96a69ca45bfb31118b51cc48e2424ea08df5a61", "reusable CI workflows"},
-	"dockit": {"dockit", "5926b410ace80a1f496b6b96f57c19c7c84cc5e7", "container build patterns"},
-	"secbox": {"secbox", "63e25baaab6823b2651ac4801ca20c303f95bd33", "repository security checks"},
-	"runbk":  {"runbk", "cd5a3d71fd202609d063a32bfd0547d7cbe93445", "operational runbooks"},
+	"pykit":  {"pykit", "7eeda19bec6885c59467965854bb4bf5e76fbca8", "Python service foundation"},
+	"gokit":  {"gokit", "4f8adddf9282cb8614ad1f3220fde5a106965962", "Go service foundation"},
+	"tskit":  {"tskit", "ebb4d9517e8a1fe37a7f701e0f58cf7a08b132a7", "TypeScript service foundation"},
+	"specs":  {"specs", "6011e9fc484041997f6c293d569376c4c864b9fe", "HTTP API conventions"},
+	"tstkit": {"tstkit", "0714ea288e1ed013027deb1f4d64e350efa1cc75", "real-dependency test patterns"},
+	"otel":   {"otel", "ab3e356bba538f0a52a29c37d0b67da5c34b1853", "telemetry conventions"},
+	"cikit":  {"cikit", "30cf2c3ca7e8e1906251867415bc08166f41bbca", "reusable CI workflows"},
+	"dockit": {"dockit", "a1855af96e494f203ad0ff2d301109097b7c8e7a", "container build patterns"},
+	"secbox": {"secbox", "3e88b93bed019ee58ff4461c947ec16bc9ab038d", "repository security checks"},
+	"runbk":  {"runbk", "360ae1cd473de97bd78a19606e9678b415823f2a", "operational runbooks"},
 }
 
 var stackAsset = map[string]string{"go": "gokit", "python": "pykit", "typescript": "tskit"}

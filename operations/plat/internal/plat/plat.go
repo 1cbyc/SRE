@@ -34,13 +34,15 @@ var projectPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
 
 func Run(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: plat <plan|init|check> [options]")
+		return errors.New("usage: plat <plan|init|check|update> [options]")
 	}
 	switch args[0] {
 	case "plan", "init":
 		return planOrInit(args[0], args[1:], stdout, stderr)
 	case "check":
 		return checkCommand(args[1:], stdout, stderr)
+	case "update":
+		return updateCommand(args[1:], stdout, stderr)
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}

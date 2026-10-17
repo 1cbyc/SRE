@@ -9,22 +9,22 @@
   "assets": [
     {
       "name": "cikit",
-      "commit": "e96a69ca45bfb31118b51cc48e2424ea08df5a61",
+      "commit": "30cf2c3ca7e8e1906251867415bc08166f41bbca",
       "url": "https://github.com/1cbyc/cikit"
     },
     {
       "name": "gokit",
-      "commit": "154dd77d3fe7172a4b5b68b804987aa7de391168",
+      "commit": "4f8adddf9282cb8614ad1f3220fde5a106965962",
       "url": "https://github.com/1cbyc/gokit"
     },
     {
       "name": "secbox",
-      "commit": "63e25baaab6823b2651ac4801ca20c303f95bd33",
+      "commit": "3e88b93bed019ee58ff4461c947ec16bc9ab038d",
       "url": "https://github.com/1cbyc/secbox"
     },
     {
       "name": "specs",
-      "commit": "1164fa2e6b004d8fd78435a95915e6ca575c1b3e",
+      "commit": "6011e9fc484041997f6c293d569376c4c864b9fe",
       "url": "https://github.com/1cbyc/specs"
     }
   ]

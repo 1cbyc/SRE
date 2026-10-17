@@ -2,6 +2,7 @@ package plat
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,6 +120,80 @@ func TestCheckRejectsManifestSymlink(t *testing.T) {
 	}
 	err := Run([]string{"check", "-dir", dir}, &bytes.Buffer{}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "regular file") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestUpdatePreviewsThenMigratesManifest(t *testing.T) {
+	dir := t.TempDir()
+	manifest, err := buildManifest("svc", "go", "api,security")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range manifest.Assets {
+		manifest.Assets[i].Commit = strings.Repeat(string(rune('a'+i)), 40)
+	}
+	data, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, manifestName)
+	if err := os.WriteFile(path, append(data, '\n'), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := Run([]string{"update", "-dir", dir}, &out, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "review: rerun with -write") {
+		t.Fatalf("unexpected preview: %s", out.String())
+	}
+	unchanged, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(unchanged, append(data, '\n')) {
+		t.Fatalf("preview changed manifest: %v", err)
+	}
+
+	out.Reset()
+	if err := Run([]string{"update", "-write", "-dir", dir}, &out, &out); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o640 {
+		t.Fatalf("mode changed to %o", info.Mode().Perm())
+	}
+	updated, _, err := readManifest(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := buildManifest("svc", "go", "api,security")
+	if !equalRefs(updated.Assets, want.Assets) {
+		t.Fatal("manifest did not adopt current references")
+	}
+}
+
+func TestUpdateRejectsUntrustedManifestShape(t *testing.T) {
+	dir := t.TempDir()
+	manifest, err := buildManifest("svc", "python", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest.Assets[0].URL = "https://example.invalid/repository"
+	data, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, manifestName), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = Run([]string{"update", "-write", "-dir", dir}, &bytes.Buffer{}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "names and URLs") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
