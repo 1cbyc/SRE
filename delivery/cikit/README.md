@@ -29,7 +29,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    uses: 1cbyc/cikit/.github/workflows/go.yml@FULL_COMMIT_SHA
+    uses: 1cbyc/SRE/.github/workflows/go.yml@FULL_COMMIT_SHA
 ```
 
 Python callers need `.python-version`; Node.js callers need `.node-version` and `package-lock.json`; Go callers need `go.mod`. These callers need a `Makefile` with a `ci` target. Container callers provide `container-ci`; Terraform callers provide `terraform-ci` and must pass an exact `terraform-version`. For a project in a monorepo, pass `working-directory` with a static repository-relative path.
@@ -37,7 +37,7 @@ Python callers need `.python-version`; Node.js callers need `.node-version` and 
 ```yaml
 jobs:
   terraform:
-    uses: 1cbyc/cikit/.github/workflows/terraform.yml@FULL_COMMIT_SHA
+    uses: 1cbyc/SRE/.github/workflows/terraform.yml@FULL_COMMIT_SHA
     with:
       terraform-version: 1.16.2
 ```
@@ -47,7 +47,7 @@ The executable examples in `examples/` prove a non-root, read-only container smo
 ## Check workflows locally
 
 ```text
-go run ./cmd/cicheck .github/workflows/go.yml .github/workflows/python.yml .github/workflows/node.yml .github/workflows/container.yml .github/workflows/terraform.yml
+go run ./cmd/cicheck ../../.github/workflows/go.yml ../../.github/workflows/python.yml ../../.github/workflows/node.yml ../../.github/workflows/container.yml ../../.github/workflows/terraform.yml
 make ci
 make container-ci
 make terraform-ci

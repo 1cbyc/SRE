@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/1cbyc/secbox/internal/scan"
+	"github.com/1cbyc/SRE/security/secbox/internal/scan"
 )
 
 func main() {

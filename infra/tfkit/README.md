@@ -41,7 +41,7 @@ The [environment example](examples/environment/main.tf) shows the output contrac
 
 ```hcl
 module "identity" {
-  source = "git::ssh://git@github.com/1cbyc/tfkit.git?ref=<full-commit>"
+  source = "git::ssh://git@github.com/1cbyc/SRE.git//infra/tfkit?ref=<full-commit>"
 
   environment = "prod"
   service     = "orders"

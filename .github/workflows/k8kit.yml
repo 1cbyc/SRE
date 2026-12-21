@@ -1,13 +1,22 @@
-name: validate
+name: k8kit
 
 on:
   pull_request:
+    paths:
+      - 'infra/k8kit/**'
+      - '.github/workflows/k8kit.yml'
   push:
-    branches:
-      - main
+    branches: [main]
+    paths:
+      - 'infra/k8kit/**'
+      - '.github/workflows/k8kit.yml'
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: infra/k8kit
 
 jobs:
   manifests:

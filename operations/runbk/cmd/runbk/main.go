@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/1cbyc/runbk/internal/runbook"
+	"github.com/1cbyc/SRE/operations/runbk/internal/runbook"
 )
 
 func main() { os.Exit(run(os.Args[1:])) }

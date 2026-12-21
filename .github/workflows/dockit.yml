@@ -1,10 +1,21 @@
-name: ci
+name: dockit
 on:
   pull_request:
+    paths:
+      - 'delivery/dockit/**'
+      - '.github/workflows/dockit.yml'
   push:
     branches: [main]
+    paths:
+      - 'delivery/dockit/**'
+      - '.github/workflows/dockit.yml'
+
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: delivery/dockit
+
 jobs:
   validate:
     runs-on: ubuntu-24.04

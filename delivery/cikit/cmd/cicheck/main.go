@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/1cbyc/cikit/internal/check"
+	"github.com/1cbyc/SRE/delivery/cikit/internal/check"
 )
 
 func main() {

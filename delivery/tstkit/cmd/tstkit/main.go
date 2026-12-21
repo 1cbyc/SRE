@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/1cbyc/tstkit/internal/runner"
+	"github.com/1cbyc/SRE/delivery/tstkit/internal/runner"
 )
 
 func main() {

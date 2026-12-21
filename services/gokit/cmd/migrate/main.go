@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/1cbyc/gokit/internal/config"
-	"github.com/1cbyc/gokit/internal/migrations"
+	"github.com/1cbyc/SRE/services/gokit/internal/config"
+	"github.com/1cbyc/SRE/services/gokit/internal/migrations"
 	"github.com/jackc/pgx/v5"
 )
 

@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/1cbyc/gokit/auth"
+	"github.com/1cbyc/SRE/services/gokit/auth"
 )
 
 type item struct {

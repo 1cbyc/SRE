@@ -1,4 +1,4 @@
-module github.com/1cbyc/tstkit
+module github.com/1cbyc/SRE/delivery/tstkit
 
 go 1.26.0
 

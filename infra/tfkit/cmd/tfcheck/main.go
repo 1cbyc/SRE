@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/1cbyc/tfkit/internal/policy"
+	"github.com/1cbyc/SRE/infra/tfkit/internal/policy"
 )
 
 func main() {

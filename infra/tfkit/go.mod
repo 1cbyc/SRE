@@ -1,4 +1,4 @@
-module github.com/1cbyc/tfkit
+module github.com/1cbyc/SRE/infra/tfkit
 
 go 1.27.0
 

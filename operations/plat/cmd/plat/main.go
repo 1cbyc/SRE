@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/1cbyc/plat/internal/plat"
+	"github.com/1cbyc/SRE/operations/plat/internal/plat"
 )
 
 func main() {

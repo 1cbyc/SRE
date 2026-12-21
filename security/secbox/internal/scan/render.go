@@ -88,6 +88,6 @@ func renderSARIF(report Report) ([]byte, error) {
 		results = append(results, item)
 	}
 	r := run{Results: results}
-	r.Tool.Driver = driver{Name: "secbox", Version: version, InformationURI: "https://github.com/1cbyc/secbox", Rules: rules}
+	r.Tool.Driver = driver{Name: "secbox", Version: version, InformationURI: "https://github.com/1cbyc/SRE/security/secbox", Rules: rules}
 	return json.MarshalIndent(sarif{Version: "2.1.0", Schema: "https://json.schemastore.org/sarif-2.1.0.json", Runs: []run{r}}, "", "  ")
 }

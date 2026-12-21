@@ -1,10 +1,21 @@
-name: CI
+name: gokit
 on:
   pull_request:
+    paths:
+      - 'services/gokit/**'
+      - '.github/workflows/gokit.yml'
   push:
     branches: [main]
+    paths:
+      - 'services/gokit/**'
+      - '.github/workflows/gokit.yml'
+
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: services/gokit
+
 jobs:
   validate:
     runs-on: ubuntu-24.04
@@ -32,10 +43,12 @@ jobs:
         with:
           go-version: 1.27.1
           cache: true
+          cache-dependency-path: services/gokit/go.sum
       - run: make check test integration build
       - uses: golang/govulncheck-action@b625fbe08f3bccbe446d94fbf87fcc875a4f50ee # v1.0.4
         with:
           repo-checkout: false
+          work-dir: services/gokit
   image:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -47,4 +60,5 @@ jobs:
         with:
           go-version: 1.27.1
           cache: true
+          cache-dependency-path: services/gokit/go.sum
       - run: make image-smoke

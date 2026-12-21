@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/1cbyc/gokit/internal/config"
-	"github.com/1cbyc/gokit/internal/database"
-	"github.com/1cbyc/gokit/internal/httpapi"
-	"github.com/1cbyc/gokit/internal/telemetry"
+	"github.com/1cbyc/SRE/services/gokit/internal/config"
+	"github.com/1cbyc/SRE/services/gokit/internal/database"
+	"github.com/1cbyc/SRE/services/gokit/internal/httpapi"
+	"github.com/1cbyc/SRE/services/gokit/internal/telemetry"
 )
 
 func main() {

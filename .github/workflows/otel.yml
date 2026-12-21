@@ -1,12 +1,22 @@
-name: ci
+name: otel
 
 on:
+  pull_request:
+    paths:
+      - 'observability/otel/**'
+      - '.github/workflows/otel.yml'
   push:
     branches: [main]
-  pull_request:
+    paths:
+      - 'observability/otel/**'
+      - '.github/workflows/otel.yml'
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: observability/otel
 
 jobs:
   validate:
@@ -22,3 +32,4 @@ jobs:
       - uses: golang/govulncheck-action@b625fbe08f3bccbe446d94fbf87fcc875a4f50ee
         with:
           repo-checkout: false
+          work-dir: observability/otel

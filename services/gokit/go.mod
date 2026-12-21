@@ -1,4 +1,4 @@
-module github.com/1cbyc/gokit
+module github.com/1cbyc/SRE/services/gokit
 
 go 1.26.0
 

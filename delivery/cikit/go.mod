@@ -1,4 +1,4 @@
-module github.com/1cbyc/cikit
+module github.com/1cbyc/SRE/delivery/cikit
 
 go 1.27.1
 

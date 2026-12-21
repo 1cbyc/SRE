@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/1cbyc/otel/internal/checker"
+	"github.com/1cbyc/SRE/observability/otel/internal/checker"
 )
 
 func main() {

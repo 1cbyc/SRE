@@ -1,12 +1,22 @@
-name: ci
+name: tskit
 
 on:
+  pull_request:
+    paths:
+      - 'services/tskit/**'
+      - '.github/workflows/tskit.yml'
   push:
     branches: [main]
-  pull_request:
+    paths:
+      - 'services/tskit/**'
+      - '.github/workflows/tskit.yml'
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: services/tskit
 
 jobs:
   validate:
@@ -36,6 +46,7 @@ jobs:
         with:
           node-version: 24.20.0
           cache: npm
+          cache-dependency-path: services/tskit/package-lock.json
       - run: npm ci
       - run: npm run check
       - run: npm test
@@ -54,5 +65,6 @@ jobs:
         with:
           node-version: 24.20.0
           cache: npm
+          cache-dependency-path: services/tskit/package-lock.json
       - run: npm ci
       - run: npm run image:smoke

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	plancheck "github.com/1cbyc/tfkit/internal/plan"
+	plancheck "github.com/1cbyc/SRE/infra/tfkit/internal/plan"
 )
 
 func main() {

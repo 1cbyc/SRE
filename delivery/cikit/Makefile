@@ -11,7 +11,7 @@ test:
 	go test -race -count=1 ./...
 
 ci: check test
-	go run ./cmd/cicheck .github/workflows/go.yml .github/workflows/python.yml .github/workflows/node.yml .github/workflows/container.yml .github/workflows/terraform.yml
+	go run ./cmd/cicheck ../../.github/workflows/go.yml ../../.github/workflows/python.yml ../../.github/workflows/node.yml ../../.github/workflows/container.yml ../../.github/workflows/terraform.yml
 	go mod verify
 
 container-ci:

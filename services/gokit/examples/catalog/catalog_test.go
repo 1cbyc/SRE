@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/1cbyc/gokit/auth"
-	"github.com/1cbyc/gokit/internal/httpapi"
+	"github.com/1cbyc/SRE/services/gokit/auth"
+	"github.com/1cbyc/SRE/services/gokit/internal/httpapi"
 )
 
 type tokens map[string]auth.Principal

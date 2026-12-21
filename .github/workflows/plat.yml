@@ -1,10 +1,21 @@
-name: ci
+name: plat
 on:
   pull_request:
+    paths:
+      - 'operations/plat/**'
+      - '.github/workflows/plat.yml'
   push:
     branches: [main]
+    paths:
+      - 'operations/plat/**'
+      - '.github/workflows/plat.yml'
+
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: operations/plat
+
 jobs:
   validate:
     runs-on: ubuntu-24.04

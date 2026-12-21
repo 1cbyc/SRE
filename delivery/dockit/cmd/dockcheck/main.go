@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/1cbyc/dockit/internal/check"
+	"github.com/1cbyc/SRE/delivery/dockit/internal/check"
 )
 
 func main() {

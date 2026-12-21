@@ -1,4 +1,4 @@
-module github.com/1cbyc/secbox
+module github.com/1cbyc/SRE/security/secbox
 
 go 1.27
 
