@@ -1,0 +1,70 @@
+name: tskit
+
+on:
+  pull_request:
+    paths:
+      - 'services/tskit/**'
+      - '.github/workflows/tskit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/tskit/**'
+      - '.github/workflows/tskit.yml'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: services/tskit
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.11-alpine3.23@sha256:9ea644da56f1a82283b173fa38a316636fe7c538991a8ae41998cd3765434991
+        env:
+          POSTGRES_DB: tskit
+          POSTGRES_USER: tskit
+          POSTGRES_PASSWORD: integration-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tskit -d tskit"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TSKIT_TEST_DATABASE_URL: postgresql://tskit:integration-password@127.0.0.1:5432/tskit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.20.0
+          cache: npm
+          cache-dependency-path: services/tskit/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run integration
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.20.0
+          cache: npm
+          cache-dependency-path: services/tskit/package-lock.json
+      - run: npm ci
+      - run: npm run image:smoke

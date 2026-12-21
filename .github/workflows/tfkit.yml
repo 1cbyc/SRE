@@ -1,0 +1,36 @@
+name: tfkit
+
+on:
+  pull_request:
+    paths:
+      - 'infra/tfkit/**'
+      - '.github/workflows/tfkit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'infra/tfkit/**'
+      - '.github/workflows/tfkit.yml'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: infra/tfkit
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: infra/tfkit/go.mod
+          cache: true
+          cache-dependency-path: infra/tfkit/go.sum
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.16.2
+          terraform_wrapper: false
+      - run: make ci

@@ -1,0 +1,40 @@
+name: cikit
+
+on:
+  pull_request:
+    paths:
+      - 'delivery/cikit/**'
+      - '.github/workflows/cikit.yml'
+      - '.github/workflows/go.yml'
+      - '.github/workflows/container.yml'
+      - '.github/workflows/terraform.yml'
+      - '.github/workflows/python.yml'
+      - '.github/workflows/node.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'delivery/cikit/**'
+      - '.github/workflows/cikit.yml'
+      - '.github/workflows/go.yml'
+      - '.github/workflows/container.yml'
+      - '.github/workflows/terraform.yml'
+      - '.github/workflows/python.yml'
+      - '.github/workflows/node.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: ./.github/workflows/go.yml
+    with:
+      working-directory: delivery/cikit
+  container-consumer:
+    uses: ./.github/workflows/container.yml
+    with:
+      working-directory: delivery/cikit
+  terraform-consumer:
+    uses: ./.github/workflows/terraform.yml
+    with:
+      working-directory: delivery/cikit
+      terraform-version: "1.16.2"

@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17.11-alpine3.23
+    environment:
+      POSTGRES_DB: pykit
+      POSTGRES_PASSWORD: pykit-local
+      POSTGRES_USER: pykit
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pykit -d pykit"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data

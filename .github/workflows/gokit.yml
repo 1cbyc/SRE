@@ -1,0 +1,64 @@
+name: gokit
+on:
+  pull_request:
+    paths:
+      - 'services/gokit/**'
+      - '.github/workflows/gokit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/gokit/**'
+      - '.github/workflows/gokit.yml'
+
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: services/gokit
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.11-alpine3.23@sha256:9ea644da56f1a82283b173fa38a316636fe7c538991a8ae41998cd3765434991
+        env:
+          POSTGRES_DB: gokit
+          POSTGRES_USER: gokit
+          POSTGRES_PASSWORD: gokit-ci
+        options: >-
+          --health-cmd "pg_isready -U gokit -d gokit"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+        ports:
+          - 5432:5432
+    env:
+      GOKIT_DATABASE_URL: postgresql://gokit:gokit-ci@localhost:5432/gokit
+      GOKIT_TEST_DATABASE_URL: postgresql://gokit:gokit-ci@localhost:5432/gokit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.1
+          cache: true
+          cache-dependency-path: services/gokit/go.sum
+      - run: make check test integration build
+      - uses: golang/govulncheck-action@b625fbe08f3bccbe446d94fbf87fcc875a4f50ee # v1.0.4
+        with:
+          repo-checkout: false
+          work-dir: services/gokit
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.1
+          cache: true
+          cache-dependency-path: services/gokit/go.sum
+      - run: make image-smoke

@@ -1,0 +1,43 @@
+name: dockit
+on:
+  pull_request:
+    paths:
+      - 'delivery/dockit/**'
+      - '.github/workflows/dockit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'delivery/dockit/**'
+      - '.github/workflows/dockit.yml'
+
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: delivery/dockit
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version: '1.27.2'
+          cache: false
+      - run: make ci
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version: '1.27.2'
+          cache: false
+      - run: make acceptance

@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17.11-alpine3.23@sha256:9ea644da56f1a82283b173fa38a316636fe7c538991a8ae41998cd3765434991
+    environment:
+      POSTGRES_DB: gokit
+      POSTGRES_USER: gokit
+      POSTGRES_PASSWORD: local-only
+    ports:
+      - "127.0.0.1:55433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gokit -d gokit"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    tmpfs:
+      - /var/lib/postgresql/data
