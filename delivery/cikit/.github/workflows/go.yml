@@ -1,0 +1,31 @@
+name: Go validation
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory containing go.mod and Makefile
+        required: false
+        default: .
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Go from module
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: ${{ inputs.working-directory }}/go.mod
+          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+      - name: Run project validation
+        working-directory: ${{ inputs.working-directory }}
+        run: make ci

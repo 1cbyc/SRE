@@ -1,0 +1,28 @@
+name: Container validation
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory containing Dockerfile and Makefile
+        required: false
+        default: .
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Run container validation
+        working-directory: ${{ inputs.working-directory }}
+        run: make container-ci
